@@ -17,7 +17,10 @@
 
 import logging
 
-import jack
+try:
+    import jack
+except Exception:
+    jack = None
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QPainter, QPolygon, QPainterPath
 from PyQt5.QtWidgets import (
@@ -58,16 +61,18 @@ class JackSinkSettings(SettingsPage):
         self.jackGroup.layout().addWidget(self.connectionsEdit)
 
         self.__jack_client = None
-        try:
-            self.__jack_client = jack.Client(
-                "LinuxShowPlayer_SettingsControl", no_start_server=True
-            )
-        except jack.JackError:
-            # Disable the widget
-            self.setEnabled(False)
-            logger.error(
-                "Cannot connect with a running Jack server.", exc_info=True
-            )
+        if jack is not None:
+            try:
+                self.__jack_client = jack.Client(
+                    "LinuxShowPlayer_SettingsControl", no_start_server=True
+                )
+            except jack.JackError:
+                # Disable the widget
+                self.setEnabled(False)
+                logger.error(
+                    "Cannot connect with a running Jack server.",
+                    exc_info=True,
+                )
 
         # if __jack_client is None this will return a default value
         self.connections = JackSink.default_connections(self.__jack_client)
@@ -100,6 +105,9 @@ class JackSinkSettings(SettingsPage):
         self.setGroupEnabled(self.jackGroup, enabled)
 
     def __edit_connections(self):
+        if self.__jack_client is None:
+            return
+
         dialog = JackConnectionsDialog(self.__jack_client, parent=self)
         dialog.set_connections(self.connections.copy())
         dialog.exec()

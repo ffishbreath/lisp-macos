@@ -25,6 +25,7 @@ from PyQt5.QtCore import QT_TRANSLATE_NOOP
 
 from lisp.backend.media_element import ElementType, MediaType
 from lisp.core.properties import Property
+from lisp.core.util import natural_keys
 from lisp.plugins.gst_backend.gi_repository import Gst
 from lisp.plugins.gst_backend.gst_element import GstMediaElement
 from lisp.ui.ui_utils import translate
@@ -55,10 +56,17 @@ class JackSink(GstMediaElement):
     def __init__(self, pipeline):
         super().__init__(pipeline)
 
-        if JackSink._ControlClient is None:
-            JackSink._ControlClient = jack.Client(
-                "LinuxShowPlayer_Control", no_start_server=True
-            )
+        if jack is not None and JackSink._ControlClient is None:
+            try:
+                JackSink._ControlClient = jack.Client(
+                    "LinuxShowPlayer_Control", no_start_server=True
+                )
+            except jack.JackError:
+                logger.warning(
+                    "Cannot connect to a running JACK server; "
+                    "JACK output will use automatic connections.",
+                    exc_info=True,
+                )
 
         self.pipeline = pipeline
         self.audio_resample = Gst.ElementFactory.make("audioresample")
@@ -67,7 +75,13 @@ class JackSink(GstMediaElement):
         self._client_id = JackSink.__register_client_id()
         self._client_name = JackSink.CLIENT_NAME + "-" + str(self._client_id)
         self.jack_sink.set_property("client-name", self._client_name)
-        self.jack_sink.set_property("connect", JackSink.CONNECT_MODE)
+
+        # Without a control client we cannot make explicit connections, so let
+        # jackaudiosink connect to the available system inputs automatically.
+        if JackSink._ControlClient is None:
+            self.jack_sink.set_property("connect", "auto")
+        else:
+            self.jack_sink.set_property("connect", JackSink.CONNECT_MODE)
 
         self.pipeline.add(self.audio_resample)
         self.pipeline.add(self.jack_sink)
@@ -89,7 +103,7 @@ class JackSink(GstMediaElement):
             self.pipeline.get_bus().disconnect(self._handler)
             JackSink._clients.remove(self._client_id)
         finally:
-            if not JackSink._clients:
+            if not JackSink._clients and JackSink._ControlClient is not None:
                 JackSink._ControlClient.deactivate()
                 JackSink._ControlClient.close()
                 JackSink._ControlClient = None
@@ -99,12 +113,21 @@ class JackSink(GstMediaElement):
         # Up to 8 channels
         connections = [[] for _ in range(8)]
 
-        if isinstance(client, jack.Client):
-            # Search for default input ports
+        if jack is not None and isinstance(client, jack.Client):
+            # Prefer physical audio inputs, which are the usual playback
+            # destination. This avoids assuming the "system" client name,
+            # which can differ between JACK setups (e.g. macOS/CoreAudio).
             input_ports = client.get_ports(
-                name_pattern="^system:", is_audio=True, is_input=True
+                is_audio=True, is_input=True, is_physical=True
             )
-            for n, port in enumerate(input_ports):
+            if not input_ports:
+                input_ports = client.get_ports(
+                    name_pattern="^system:", is_audio=True, is_input=True
+                )
+
+            for n, port in enumerate(
+                sorted(input_ports, key=lambda p: natural_keys(p.name))
+            ):
                 if n < len(connections):
                     connections[n].append(port.name)
                 else:
@@ -113,6 +136,9 @@ class JackSink(GstMediaElement):
         return connections
 
     def __prepare_connections(self, value):
+        if JackSink._ControlClient is None:
+            return
+
         if (
             self.pipeline.current_state == Gst.State.PLAYING
             or self.pipeline.current_state == Gst.State.PAUSED
@@ -133,6 +159,9 @@ class JackSink(GstMediaElement):
         return n
 
     def __jack_connect(self):
+        if JackSink._ControlClient is None:
+            return
+
         out_ports = JackSink._ControlClient.get_ports(
             name_pattern="^" + self._client_name + ":.+", is_audio=True
         )

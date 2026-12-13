@@ -24,6 +24,10 @@ from lisp.plugins.gst_backend.gst_element import GstMediaElement
 from lisp.plugins.gst_backend.gst_properties import GstProperty
 
 
+def is_available():
+    return Gst.ElementFactory.find("alsasink") is not None
+
+
 class AlsaSink(GstMediaElement):
     ElementType = ElementType.Output
     MediaType = MediaType.Audio

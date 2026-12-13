@@ -86,13 +86,21 @@ class GstPipeEdit(QWidget):
     def set_pipe(self, pipe):
         if pipe:
             if not self._app_mode:
-                self.inputBox.setCurrentText(
-                    translate("MediaElementName", elements.input_name(pipe[0]))
-                )
+                try:
+                    self.inputBox.setCurrentText(
+                        translate("MediaElementName", elements.input_name(pipe[0]))
+                    )
+                except Exception:
+                    # The configured input may be unavailable on this platform.
+                    pass
 
-            self.outputBox.setCurrentText(
-                translate("MediaElementName", elements.output_name(pipe[-1]))
-            )
+            try:
+                self.outputBox.setCurrentText(
+                    translate("MediaElementName", elements.output_name(pipe[-1]))
+                )
+            except Exception:
+                # The configured output may be unavailable on this platform.
+                pass
 
         self.__init_current_plugins(pipe)
         self.__init_available_plugins(pipe)

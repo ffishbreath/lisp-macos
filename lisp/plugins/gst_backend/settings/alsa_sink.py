@@ -22,7 +22,10 @@ from PyQt5.QtWidgets import (
     QLabel,
     QVBoxLayout,
 )
-from pyalsa import alsacard
+try:
+    from pyalsa import alsacard
+except ImportError:
+    alsacard = None
 
 from lisp.plugins.gst_backend import GstBackend
 from lisp.plugins.gst_backend.elements.alsa_sink import AlsaSink
@@ -91,6 +94,11 @@ class AlsaSinkSettings(SettingsPage):
     def discover_output_pcm_devices(self):
         self.devices = {}
 
+        if alsacard is None:
+            # Fallback so the settings page can still render on non-ALSA systems.
+            self.devices = {AlsaSink.FALLBACK_DEVICE: AlsaSink.FALLBACK_DEVICE}
+            return
+
         # Get a list of the pcm devices "hints", the result is a combination of
         # "snd_device_name_hint()" and "snd_device_name_get_hint()"
         for pcm in alsacard.device_name_hint(-1, "pcm"):
@@ -98,3 +106,6 @@ class AlsaSinkSettings(SettingsPage):
             # Keep only bi-directional and output devices
             if ioid is None or ioid == "Output":
                 self.devices[pcm["NAME"]] = pcm.get("DESC", pcm["NAME"])
+
+        if not self.devices:
+            self.devices = {AlsaSink.FALLBACK_DEVICE: AlsaSink.FALLBACK_DEVICE}

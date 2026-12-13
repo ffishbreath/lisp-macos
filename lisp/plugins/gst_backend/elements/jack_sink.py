@@ -17,7 +17,10 @@
 
 import logging
 
-import jack
+try:
+    import jack
+except Exception:
+    jack = None
 from PyQt5.QtCore import QT_TRANSLATE_NOOP
 
 from lisp.backend.media_element import ElementType, MediaType
@@ -27,6 +30,13 @@ from lisp.plugins.gst_backend.gst_element import GstMediaElement
 from lisp.ui.ui_utils import translate
 
 logger = logging.getLogger(__name__)
+
+
+def is_available():
+    return (
+        jack is not None
+        and Gst.ElementFactory.find("jackaudiosink") is not None
+    )
 
 
 class JackSink(GstMediaElement):

@@ -16,6 +16,7 @@
 # along with Linux Show Player.  If not, see <http://www.gnu.org/licenses/>.
 
 import logging
+import sys
 from threading import Thread
 from time import sleep
 
@@ -83,7 +84,7 @@ class _ALSAPortMonitor(PortMonitor):
 
             # Start the event-loop
             self.__thread.start()
-        except alsaseq.SequencerError:
+        except Exception:
             logger.exception(
                 translate(
                     "MIDIError",
@@ -108,4 +109,21 @@ class _ALSAPortMonitor(PortMonitor):
                     self.port_added.emit()
 
 
-ALSAPortMonitor = _ALSAPortMonitor if alsaseq else PortMonitor
+def create_port_monitor():
+    if sys.platform == "linux" and alsaseq:
+        return _ALSAPortMonitor()
+
+    if sys.platform == "linux" and not alsaseq:
+        logger.info(
+            "ALSA MIDI monitor unavailable (pyalsa not installed); "
+            "MIDI hotplug detection is disabled."
+        )
+
+    return PortMonitor()
+
+
+# Backward-compatible name; resolves to a no-op on unsupported platforms.
+if sys.platform == "linux" and alsaseq:
+    ALSAPortMonitor = _ALSAPortMonitor
+else:
+    ALSAPortMonitor = PortMonitor

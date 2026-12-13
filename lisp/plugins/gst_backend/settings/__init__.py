@@ -27,6 +27,11 @@ def load():
     for _, page in load_classes(
         __package__, dirname(__file__), suf=("Settings",)
     ):
+        element = getattr(page, "ELEMENT", None)
+        is_available = getattr(element, "is_available", None) if element else None
+        if callable(is_available) and not is_available():
+            continue
+
         __PAGES.add(page)
 
 

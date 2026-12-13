@@ -27,6 +27,11 @@ __PLUGINS = {}
 
 def load():
     for _, element_class in load_classes(__package__, dirname(__file__)):
+        # Allow platform-specific elements to opt out cleanly.
+        is_available = getattr(element_class, "is_available", None)
+        if callable(is_available) and not is_available():
+            continue
+
         if element_class.ElementType == ElementType.Input:
             __INPUTS[element_class.__name__] = element_class
         elif element_class.ElementType == ElementType.Output:

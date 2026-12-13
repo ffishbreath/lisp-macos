@@ -22,6 +22,10 @@ from lisp.plugins.gst_backend.gi_repository import Gst
 from lisp.plugins.gst_backend.gst_element import GstMediaElement
 
 
+def is_available():
+    return Gst.ElementFactory.find("pulsesink") is not None
+
+
 class PulseSink(GstMediaElement):
     ElementType = ElementType.Output
     MediaType = MediaType.Audio

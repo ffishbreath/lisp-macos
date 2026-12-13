@@ -14,6 +14,8 @@
 </p>
 
 ---
+This port was made with the assistance of artificial intelligence and may not be as stable as the original Linux version.
+---
 
 Linux Show Player, LiSP for short, is a free cue player, primarily intended for sound-playback during stage productions. 
 The ultimate goal is to provide a complete playback software for musical plays, theatre shows, and similar.

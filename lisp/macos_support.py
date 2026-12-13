@@ -68,31 +68,42 @@ def _find_gstreamer_prefix(meipass):
 
 
 def _preload_gstreamer(prefix):
-    """Load the GStreamer core library before GObject introspection.
+    """Load GStreamer libraries before GObject introspection.
 
-    The typelibs reference the core library by its plain file name, which
-    cannot be resolved from a framework path at runtime (DYLD_* variables are
-    only read when the process starts). Loading it in advance makes the
-    library available to ``gi.repository.Gst``.
+    The typelibs reference their libraries by plain file name, which cannot be
+    resolved from a framework path at runtime (DYLD_* variables are only read
+    when the process starts). Loading them in advance makes the libraries
+    available to ``gi.repository``.
     """
-    for name in ("libgstreamer-1.0.0.dylib", "libgstreamer-1.0.dylib"):
-        library = prefix / "lib" / name
-        if library.is_file():
-            try:
-                ctypes.CDLL(str(library), mode=ctypes.RTLD_GLOBAL)
-                return
-            except OSError:
-                logger.debug("Failed to preload GStreamer library: %s", name)
+    names = (
+        "libgstreamer-1.0.0.dylib",
+        "libgstapp-1.0.0.dylib",
+        "libgstcontroller-1.0.0.dylib",
+        "libgstpbutils-1.0.0.dylib",
+    )
+    loaded = False
 
-    logger.debug("GStreamer core library not found in %s", prefix / "lib")
+    for name in names:
+        library = prefix / "lib" / name
+        if not library.is_file():
+            continue
+
+        try:
+            ctypes.CDLL(str(library), mode=ctypes.RTLD_GLOBAL)
+            loaded = True
+        except OSError:
+            logger.debug("Failed to preload GStreamer library: %s", name)
+
+    if not loaded:
+        logger.debug("GStreamer libraries not found in %s", prefix / "lib")
 
 
 def configure_gstreamer_environment():
     """Configure GStreamer discovery for a frozen macOS application.
 
-    PyInstaller's GStreamer runtime hook assumes that GStreamer was bundled at
-    build time. When it was not, point the application at a local GStreamer
-    installation so that the plugin can still load.
+    Prefer a GStreamer framework copied into the application bundle, and fall
+    back to an installed GStreamer runtime. PyInstaller's own GStreamer hook is
+    used when GObject introspection files were available at build time.
     """
     if sys.platform != "darwin" or not getattr(sys, "frozen", False):
         return
@@ -124,12 +135,14 @@ def configure_gstreamer_environment():
         )
         return
 
+    logger.debug("Using GStreamer from: %s", prefix)
+
     plugin_dir = prefix / "lib" / "gstreamer-1.0"
     typelib_dir = prefix / "lib" / "girepository-1.0"
 
     # PyInstaller's runtime hook points these at the application directory,
-    # which contains unrelated shared libraries. Use only the external
-    # GStreamer plugins instead.
+    # which contains unrelated shared libraries. Use only the GStreamer
+    # plugins from the selected prefix instead.
     os.environ["GST_PLUGIN_PATH"] = str(plugin_dir)
     os.environ["GST_PLUGIN_SYSTEM_PATH"] = str(plugin_dir)
     # Inherited by the GStreamer plugin scanner subprocess.

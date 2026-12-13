@@ -6,16 +6,20 @@ This directory builds a native `LiSP.app` bundle with PyInstaller.
 
 - macOS 11 or newer
 - Xcode command-line tools (`xcode-select --install`)
-- [Homebrew](https://brew.sh/)
 - Python 3.9 through 3.15
 - Poetry
+- The [official GStreamer runtime](https://gstreamer.freedesktop.org/download/#macos)
+  (recommended; it is embedded in the application bundle)
 
-Install the GStreamer runtime and the native libraries used by optional
-plugins:
+Optional native libraries enable additional plugins:
 
 ```shell
-brew install gstreamer liblo jack
+brew install liblo jack
 ```
+
+The official GStreamer runtime is the simplest way to get a self-contained
+bundle. Homebrew's GStreamer formula can also be used, but it is not embedded
+and must remain installed on the machine that runs the application.
 
 Install the Python dependencies and the packaging tools:
 
@@ -42,12 +46,18 @@ is not notarized for distribution to other machines.
 
 ## GStreamer
 
-Media playback requires a GStreamer runtime on the machine that runs the
-application. When GStreamer's GObject introspection files are available during
-the build, PyInstaller's GStreamer hook embeds the libraries, typelibs and
-plugins in the application.
+When the official framework is available, the build copies it into
+`LiSP.app/Contents/Frameworks/GStreamer.framework` and removes development-only
+files. The application then uses the bundled libraries, typelibs, plugins and
+plugin scanner, so it does not need a system GStreamer installation.
 
-Otherwise, the application looks for an installed GStreamer at startup in:
+The framework is discovered automatically in:
+
+1. `GSTREAMER_FRAMEWORK`,
+2. `/Library/Frameworks/GStreamer.framework`.
+
+If no framework is found, the app looks for an installed GStreamer at startup
+in:
 
 1. `LISP_GSTREAMER_PREFIX`,
 2. a `GStreamer.framework` copied into the bundle,

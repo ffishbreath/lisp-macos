@@ -55,14 +55,19 @@ A native application bundle can be built on macOS with PyInstaller.
 
  * macOS 11 or newer
  * Xcode command-line tools
- * [Homebrew](https://brew.sh/)
  * Python 3.9 through 3.15
  * Poetry
+ * The [official GStreamer runtime](https://gstreamer.freedesktop.org/download/#macos)
+   (recommended, it is embedded in the application bundle)
+ * Optional: `liblo` and `jack` for the OSC and JACK plugins
 
 ```shell
-brew install gstreamer liblo jack
 poetry install --with packaging
 ```
+
+The build automatically embeds the official GStreamer framework installed in
+`/Library/Frameworks/GStreamer.framework`. A different framework can be
+selected with `GSTREAMER_FRAMEWORK=/path/to/GStreamer.framework`.
 
 ### Build
 
@@ -79,9 +84,9 @@ open build/macos/dist/LiSP.app
 ```
 
 ```{note}
-The bundle is ad-hoc signed and not notarized. Media playback requires
-GStreamer: it is embedded when its GObject introspection files are available
-during the build, otherwise the app looks for a local Homebrew or official
+The bundle is ad-hoc signed and not notarized. The GStreamer framework and its
+plugins are embedded when the official runtime is available at build time,
+making the bundle self-contained. Without it, the app falls back to a local
 GStreamer installation at startup.
 ```
 

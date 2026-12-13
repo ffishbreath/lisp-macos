@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 
-# Build a macOS .app bundle with PyInstaller.
+# Build a self-contained macOS .app bundle with PyInstaller.
 #
-# The resulting bundle contains Python, PyQt5, LiSP and the Python
-# dependencies installed in the Poetry environment. GStreamer itself is
-# provided by Homebrew (or the official GStreamer macOS runtime) and is found
-# at runtime by the PyInstaller hook in this directory.
+# The resulting bundle contains Python, PyQt5, LiSP, the Python dependencies
+# installed in the Poetry environment, and (when available) the official
+# GStreamer framework. A Homebrew GStreamer installation is used at runtime if
+# it cannot be bundled.
 
 set -euo pipefail
 
@@ -68,19 +68,40 @@ elif [[ -f "$ICON_PATH" ]]; then
     export LISP_ICON="$ICON_PATH"
 fi
 
-GSTREAMER_PREFIX="${GSTREAMER_PREFIX:-}"
-if [[ -z "$GSTREAMER_PREFIX" ]] && command -v brew >/dev/null 2>&1; then
-    GSTREAMER_PREFIX="$(brew --prefix gstreamer 2>/dev/null || true)"
+bundle_gstreamer() {
+    local destination="$APP_PATH/Contents/Frameworks/GStreamer.framework"
+    local prefix="$destination/Versions/1.0"
+
+    rm -rf "$destination"
+    ditto "$GSTREAMER_FRAMEWORK" "$destination"
+
+    # Development-only files, not needed by the runtime. The framework root
+    # may only contain a Versions directory and its symlinks, otherwise
+    # codesign rejects the bundle as containing "unsealed" content.
+    rm -rf "$prefix/bin" "$prefix/Headers" "$prefix/Commands"
+    rm -f \
+        "$destination/Headers" \
+        "$destination/Commands" \
+        "$destination/.gitignore"
+
+    # The compiler/launcher files and the Python plugin target the runtime's
+    # own Python 3.9 installation, which is not shipped with this application.
+    rm -rf "$prefix/lib/python3.9" "$prefix/lib/gst-validate-launcher"
+    find "$prefix/lib/gstreamer-1.0" -name 'libgstpython.*' -delete
+
+    echo "Bundled GStreamer from: $GSTREAMER_FRAMEWORK"
+}
+
+GSTREAMER_FRAMEWORK="${GSTREAMER_FRAMEWORK:-}"
+if [[ -z "$GSTREAMER_FRAMEWORK" ]] &&
+    [[ -d "/Library/Frameworks/GStreamer.framework/Versions/1.0/lib/gstreamer-1.0" ]]; then
+    GSTREAMER_FRAMEWORK="/Library/Frameworks/GStreamer.framework"
 fi
 
-if [[ -n "$GSTREAMER_PREFIX" ]] &&
-    [[ -d "$GSTREAMER_PREFIX/lib/gstreamer-1.0" ]]; then
-    echo "Using GStreamer from: $GSTREAMER_PREFIX"
-    export LISP_GSTREAMER_PREFIX="$GSTREAMER_PREFIX"
-else
-    echo "warning: GStreamer was not found." >&2
-    echo "         Install it with: brew install gstreamer" >&2
-    echo "         The app will look for a system GStreamer at runtime." >&2
+if [[ -n "$GSTREAMER_FRAMEWORK" ]] &&
+    [[ ! -d "$GSTREAMER_FRAMEWORK/Versions/1.0/lib/gstreamer-1.0" ]]; then
+    echo "warning: not a valid GStreamer framework: $GSTREAMER_FRAMEWORK" >&2
+    GSTREAMER_FRAMEWORK=""
 fi
 
 rm -rf "$DIST_DIR" "$WORK_DIR"
@@ -95,6 +116,20 @@ poetry run pyinstaller \
 if [[ ! -d "$APP_PATH" ]]; then
     echo "error: expected application bundle was not created: $APP_PATH" >&2
     exit 1
+fi
+
+if [[ -n "$GSTREAMER_FRAMEWORK" ]]; then
+    bundle_gstreamer
+elif command -v brew >/dev/null 2>&1 &&
+    [[ -d "$(brew --prefix gstreamer 2>/dev/null)/lib/gstreamer-1.0" ]]; then
+    echo "warning: the GStreamer framework was not found, so it was not bundled." >&2
+    echo "         The app will use the Homebrew installation at runtime." >&2
+    echo "         For a self-contained bundle, install the official runtime:" >&2
+    echo "         https://gstreamer.freedesktop.org/download/#macos" >&2
+else
+    echo "warning: GStreamer was not found and was not bundled." >&2
+    echo "         Media playback will be unavailable unless GStreamer is" >&2
+    echo "         installed or LISP_GSTREAMER_PREFIX points to it." >&2
 fi
 
 # Ad-hoc signing is enough for local use and is required on Apple Silicon.

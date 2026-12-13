@@ -47,6 +47,48 @@ In the above example the runtime name is `org.kde.Platform/x86_64/5.15-23.08`.
 
 ---
 
+## 🍎 macOS (experimental)
+
+A native application bundle can be built on macOS with PyInstaller.
+
+### Requirements
+
+ * macOS 11 or newer
+ * Xcode command-line tools
+ * [Homebrew](https://brew.sh/)
+ * Python 3.9 through 3.15
+ * Poetry
+
+```shell
+brew install gstreamer liblo jack
+poetry install --with packaging
+```
+
+### Build
+
+From the source-code root:
+
+```shell
+./scripts/macos/build-app.sh
+```
+
+The bundle is written to `build/macos/dist/LiSP.app` and can be launched with:
+
+```shell
+open build/macos/dist/LiSP.app
+```
+
+```{note}
+The bundle is ad-hoc signed and not notarized. Media playback requires
+GStreamer: it is embedded when its GObject introspection files are available
+during the build, otherwise the app looks for a local Homebrew or official
+GStreamer installation at startup.
+```
+
+See `scripts/macos/README.md` for details.
+
+---
+
 ## 🐧 From your distribution repository
 
 For some GNU/Linux distributions you can install a native package.<br>

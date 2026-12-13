@@ -56,6 +56,12 @@ packaging = "*"
 pygobject-stubs = "^2.11.0"
 ruff = "^0.6.9"
 
+[tool.poetry.group.packaging]
+optional = true
+
+[tool.poetry.group.packaging.dependencies]
+pyinstaller = { version = "^6.22", python = ">=3.9,<3.16" }
+
 [tool.poetry.scripts]
 linux-show-player = "lisp.main:main"
 

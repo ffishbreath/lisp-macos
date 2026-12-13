@@ -20,19 +20,46 @@ import logging
 import os
 import signal
 import sys
-from functools import partial
 from logging.handlers import RotatingFileHandler
 
-from PyQt5.QtCore import QLocale, QLibraryInfo, QTimer
+from PyQt5.QtCore import QEvent, QLocale, QLibraryInfo, QTimer
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QApplication
 
 from lisp import app_dirs, DEFAULT_APP_CONFIG, USER_APP_CONFIG, plugins
 from lisp.application import Application
 from lisp.core.configuration import JSONFileConfiguration
+from lisp.macos_support import configure_gstreamer_environment
 from lisp.ui import themes
 from lisp.ui.icons import IconTheme
 from lisp.ui.ui_utils import install_translation, PyQtUnixSignalHandler
+
+
+class MacApplication(QApplication):
+    """QApplication that handles files opened from the macOS Finder."""
+
+    def __init__(self, argv):
+        self._file_open_handler = None
+        self._pending_files = []
+        super().__init__(argv)
+
+    def set_file_open_handler(self, handler):
+        self._file_open_handler = handler
+        for file_path in self._pending_files:
+            handler(file_path)
+        self._pending_files.clear()
+
+    def event(self, event):
+        if event.type() == QEvent.FileOpen:
+            file_path = event.file()
+            if file_path:
+                if self._file_open_handler is None:
+                    self._pending_files.append(file_path)
+                else:
+                    self._file_open_handler(file_path)
+            return True
+
+        return super().event(event)
 
 
 def main():
@@ -102,11 +129,17 @@ def main():
     file_handler.setFormatter(default_formatter)
     root_logger.addHandler(file_handler)
 
+    # Configure GStreamer discovery for macOS application bundles
+    configure_gstreamer_environment()
+
     # Load application configuration
     app_conf = JSONFileConfiguration(USER_APP_CONFIG, DEFAULT_APP_CONFIG)
 
     # Create the QApplication
-    qt_app = QApplication(sys.argv)
+    if sys.platform == "darwin":
+        qt_app = MacApplication(sys.argv)
+    else:
+        qt_app = QApplication(sys.argv)
     qt_app.setApplicationName("Linux Show Player")
     qt_app.setQuitOnLastWindowClosed(True)
 
@@ -155,6 +188,29 @@ def main():
     lisp_app = Application(app_conf)
     plugins.load_plugins(lisp_app)
 
+    # Files opened from the Finder before the application is ready.
+    pending_files = []
+
+    def open_session_file(file_path):
+        if lisp_app.session is None:
+            pending_files.append(file_path)
+        else:
+            lisp_app.open_session(file_path)
+
+    if isinstance(qt_app, MacApplication):
+        qt_app.set_file_open_handler(open_session_file)
+
+    def start_application():
+        session_file = args.file
+        if not session_file and pending_files:
+            session_file = pending_files.pop(0)
+
+        lisp_app.start(session_file=session_file)
+
+        for file_path in pending_files:
+            lisp_app.open_session(file_path)
+        pending_files.clear()
+
     # Handle SIGTERM and SIGINT by quitting the QApplication
     def handle_quit_signal(*_):
         qt_app.quit()
@@ -164,7 +220,7 @@ def main():
 
     with PyQtUnixSignalHandler():
         # Defer application start when QT main-loop starts
-        QTimer.singleShot(0, partial(lisp_app.start, session_file=args.file))
+        QTimer.singleShot(0, start_application)
         # Start QT main-loop, blocks until exit
         exit_code = qt_app.exec()
 

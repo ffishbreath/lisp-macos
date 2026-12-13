@@ -16,19 +16,49 @@
 # along with Linux Show Player.  If not, see <http://www.gnu.org/licenses/>.
 
 import logging
+import socket
+import socketserver
+import sys
 from threading import Thread
-from wsgiref.simple_server import make_server, WSGIRequestHandler
+from wsgiref.simple_server import (
+    WSGIServer,
+    make_server,
+    WSGIRequestHandler,
+)
 
 from lisp.ui.ui_utils import translate
 
 logger = logging.getLogger(__name__)
 
 
+class APIServer(WSGIServer):
+    """WSGIServer that does not block on reverse DNS lookups on macOS.
+
+    ``HTTPServer.server_bind()`` resolves the configured host name with
+    ``socket.getfqdn()``. On macOS that lookup can go through mDNS and block
+    the application startup for tens of seconds.
+    """
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        host, port = self.server_address[:2]
+        if sys.platform == "darwin":
+            self.server_name = host
+        else:
+            self.server_name = socket.getfqdn(host)
+        self.server_port = port
+        self.setup_environ()
+
+
 class APIServerThread(Thread):
     def __init__(self, host, port, api):
         super().__init__(daemon=True)
         self.wsgi_server = make_server(
-            host, port, api, handler_class=APIRequestHandler
+            host,
+            port,
+            api,
+            server_class=APIServer,
+            handler_class=APIRequestHandler,
         )
 
     def run(self):

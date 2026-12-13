@@ -57,8 +57,8 @@ class GstBackend(Plugin, BaseBackend):
     def __init__(self, app):
         super().__init__(app)
 
-        # Initialize GStreamer
-        Gst.init(None)
+        # Initialize GStreamer. Recent PyGObject versions reject None here.
+        Gst.init([])
         # Register GStreamer settings widgets
         AppConfigurationDialog.registerSettingsPage(
             "plugins.gst", GstSettings, GstBackend.Config

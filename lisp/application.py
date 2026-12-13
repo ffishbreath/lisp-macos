@@ -129,6 +129,11 @@ class Application(metaclass=Singleton):
             else:
                 self.__new_session_dialog()
 
+    def open_session(self, session_file):
+        """Open a session file, replacing the current session."""
+        if exists(session_file):
+            self.__load_from_file(session_file)
+
     def finalize(self):
         self.__delete_session()
 

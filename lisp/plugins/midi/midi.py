@@ -75,9 +75,9 @@ class Midi(Plugin):
         self._reconnect(self.__output, current_output, avail_outputs)
 
         # Monitor ports, for auto-reconnection.
-        # On Linux we can use ALSA sequencer notifications; on other platforms
-        # we fall back to a no-op monitor (manual reconnect still works).
-        self.port_monitor = create_port_monitor()
+        # On Linux we use ALSA sequencer notifications when available; on
+        # other platforms (e.g. macOS) we poll the mido backend instead.
+        self.port_monitor = create_port_monitor(self.backend)
         self.port_monitor.port_removed.connect(
             self._on_port_removed, Connection.QtQueued
         )
@@ -88,6 +88,10 @@ class Midi(Plugin):
         # Observe configuration changes
         Midi.Config.changed.connect(self.__config_change)
         Midi.Config.updated.connect(self.__config_update)
+
+    def finalize(self):
+        self.port_monitor.release()
+        super().finalize()
 
     @property
     def input(self):

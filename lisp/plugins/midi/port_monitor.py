@@ -17,8 +17,10 @@
 
 import logging
 import sys
-from threading import Thread
+from threading import Event, Thread
 from time import sleep
+
+import mido
 
 try:
     from pyalsa import alsaseq
@@ -37,6 +39,9 @@ class PortMonitor:
     def __init__(self):
         self.port_removed = Signal()
         self.port_added = Signal()
+
+    def release(self):
+        """Stop monitoring MIDI ports (no-op by default)."""
 
 
 class _ALSAPortMonitor(PortMonitor):
@@ -109,17 +114,79 @@ class _ALSAPortMonitor(PortMonitor):
                     self.port_added.emit()
 
 
-def create_port_monitor():
+class _PollingPortMonitor(PortMonitor):
+    """Portable MIDI port monitor based on periodic enumeration.
+
+    Used where native port notifications are unavailable, such as
+    macOS/CoreMIDI. The active mido backend is polled at a fixed interval and
+    the add/remove signals are emitted when the set of ports changes.
+    """
+
+    def __init__(self, backend=None, interval=2.0):
+        super().__init__()
+        self._backend = backend
+        self._interval = interval
+        self._stop_event = Event()
+        self._known_ports = self._port_names()
+        self._thread = Thread(target=self.__loop, daemon=True)
+        self._thread.start()
+
+    def release(self):
+        self._stop_event.set()
+
+    def _port_names(self):
+        try:
+            if self._backend is not None:
+                inputs = self._backend.get_input_names()
+                outputs = self._backend.get_output_names()
+            else:
+                inputs = mido.get_input_names()
+                outputs = mido.get_output_names()
+
+            return frozenset(inputs) | frozenset(outputs)
+        except Exception:
+            logger.debug("Unable to enumerate MIDI ports", exc_info=True)
+            return None
+
+    def __loop(self):
+        logger.debug("Started polling MIDI ports")
+        while not self._stop_event.wait(self._interval):
+            ports = self._port_names()
+
+            if ports is None:
+                continue
+
+            if self._known_ports is None:
+                self._known_ports = ports
+                continue
+
+            if ports == self._known_ports:
+                continue
+
+            added = ports - self._known_ports
+            removed = self._known_ports - ports
+            self._known_ports = ports
+
+            if removed:
+                logger.debug("MIDI port removed from system.")
+                self.port_removed.emit()
+
+            if added:
+                logger.debug("MIDI port added to system.")
+                self.port_added.emit()
+
+
+def create_port_monitor(backend=None):
     if sys.platform == "linux" and alsaseq:
         return _ALSAPortMonitor()
 
-    if sys.platform == "linux" and not alsaseq:
+    if sys.platform == "linux":
         logger.info(
             "ALSA MIDI monitor unavailable (pyalsa not installed); "
-            "MIDI hotplug detection is disabled."
+            "falling back to polling."
         )
 
-    return PortMonitor()
+    return _PollingPortMonitor(backend=backend)
 
 
 # Backward-compatible name; resolves to a no-op on unsupported platforms.

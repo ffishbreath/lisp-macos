@@ -24,6 +24,11 @@ The official GStreamer runtime is the simplest way to get a self-contained
 bundle. Homebrew's GStreamer formula can also be used, but it is not embedded
 and must remain installed on the machine that runs the application.
 
+If Homebrew packages are unavailable on your system, install the native
+libraries manually before `poetry install`. For liblo, build and install the
+runtime shared library (for example, with CMake using
+`-DCMAKE_INSTALL_NAME_DIR=/usr/local/lib`) so `pyliblo3` can link against it.
+
 Install the Python dependencies and the packaging tools:
 
 ```shell
@@ -38,10 +43,27 @@ From the repository root:
 ./scripts/macos/build-app.sh
 ```
 
+The script:
+
+1. creates `build/macos/LiSP.icns` from `dist/linuxshowplayer.png`;
+2. runs PyInstaller with `scripts/macos/LinuxShowPlayer.spec`;
+3. collects the `lisp` package, `mido`, and `pyliblo3` (including the `liblo`
+   shared library) when available;
+4. copies the official GStreamer framework into
+   `LiSP.app/Contents/Frameworks/GStreamer.framework` and removes
+   development-only files;
+5. ad-hoc signs the final bundle.
+
 The bundle is written to `build/macos/dist/LiSP.app`. Launch it with:
 
 ```shell
 open build/macos/dist/LiSP.app
+```
+
+For a quick smoke test without opening a window:
+
+```shell
+QT_QPA_PLATFORM=offscreen build/macos/dist/LiSP.app/Contents/MacOS/LiSP --help
 ```
 
 The build is ad-hoc signed. It is suitable for local use and testing, but it

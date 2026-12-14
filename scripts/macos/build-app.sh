@@ -33,6 +33,11 @@ if ! poetry run python -c "import PyInstaller" >/dev/null 2>&1; then
     exit 1
 fi
 
+if ! poetry run python -c "import pyliblo3" >/dev/null 2>&1; then
+    echo "warning: pyliblo3 is not importable, so the OSC plugin will not" >&2
+    echo "         be bundled. Install liblo and run 'poetry install'." >&2
+fi
+
 mkdir -p "$BUILD_ROOT"
 
 make_icon() {

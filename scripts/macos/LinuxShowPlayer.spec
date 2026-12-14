@@ -2,9 +2,14 @@
 
 import os
 import sys
+from importlib.util import find_spec
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+from PyInstaller.utils.hooks import (
+    collect_data_files,
+    collect_dynamic_libs,
+    collect_submodules,
+)
 
 spec_dir = Path(SPECPATH).resolve()
 project_root = spec_dir.parent.parent
@@ -18,6 +23,14 @@ icon_path = os.environ.get("LISP_ICON", "")
 
 hiddenimports = collect_submodules("lisp")
 hiddenimports += collect_submodules("mido")
+
+# OSC support is optional. When pyliblo3 is available, make sure its compiled
+# extension (and any liblo shared library shipped with the wheel) is bundled.
+binaries = []
+if find_spec("pyliblo3") is not None:
+    hiddenimports += collect_submodules("pyliblo3")
+    binaries += collect_dynamic_libs("pyliblo3")
+
 hiddenimports += [
     # Used by the GStreamer backend, which may not be importable at build
     # time when GStreamer itself is not installed.
@@ -82,7 +95,7 @@ if icon_path:
 a = Analysis(
     [str(spec_dir / "launcher.py")],
     pathex=[str(project_root)],
-    binaries=[],
+    binaries=binaries,
     datas=datas,
     hiddenimports=sorted(set(hiddenimports)),
     hookspath=[],

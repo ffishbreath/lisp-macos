@@ -19,7 +19,15 @@
 import logging
 from threading import Lock
 
-from liblo import ServerThread, ServerError
+try:
+    from pyliblo3 import ServerThread, ServerError
+except ModuleNotFoundError as exc:
+    if exc.name != "pyliblo3":
+        raise
+
+    # Older pyliblo3 releases, including the versions packaged by several
+    # distributions, expose the extension under the `liblo` name.
+    from liblo import ServerThread, ServerError
 
 from lisp.core.signal import Signal
 from lisp.core.util import EqEnum

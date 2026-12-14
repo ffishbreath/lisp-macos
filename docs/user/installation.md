@@ -59,7 +59,8 @@ A native application bundle can be built on macOS with PyInstaller.
  * Poetry
  * The [official GStreamer runtime](https://gstreamer.freedesktop.org/download/#macos)
    (recommended, it is embedded in the application bundle)
- * Optional: `liblo` and `jack` for the OSC and JACK plugins
+ * `liblo` and `jack` for the OSC and JACK plugins (`liblo` is also needed to
+   compile `pyliblo3` on Intel Macs)
 
 ```shell
 poetry install --with packaging

@@ -11,11 +11,14 @@ This directory builds a native `LiSP.app` bundle with PyInstaller.
 - The [official GStreamer runtime](https://gstreamer.freedesktop.org/download/#macos)
   (recommended; it is embedded in the application bundle)
 
-Optional native libraries enable additional plugins:
+Install the native libraries for the OSC and JACK plugins:
 
 ```shell
 brew install liblo jack
 ```
+
+`liblo` is also needed to compile `pyliblo3` on Intel Macs, where no
+pre-built wheel is available.
 
 The official GStreamer runtime is the simplest way to get a self-contained
 bundle. Homebrew's GStreamer formula can also be used, but it is not embedded

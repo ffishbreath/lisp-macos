@@ -36,8 +36,13 @@ sortedcontainers = "^2.0"
 humanize = "^4.8.0"
 numpy = ">= 1.26.4, < 3.0.0"
 pyalsa = { git = "https://github.com/alsa-project/alsa-python.git", rev="f8f9260282eb9c97f53e4689e04182dc87a4810e", markers = "sys_platform == 'linux'" }
-# Use a pyliblo fork that define dependecies correctly
-pyliblo3 = { git = "https://github.com/FrancescoCeruti/pyliblo3", rev = "9b66f93bc058807fdbe27f9255b18b0df8e60e32" }
+# pyliblo3 0.16.x uses the `long` builtin, which was removed in Python 3.13.
+# Newer interpreters use the upstream development branch, which supports
+# Python 3.13 and newer but has no source distribution for its release yet.
+pyliblo3 = [
+    { version = "0.16.3", python = ">=3.9,<3.13" },
+    { git = "https://github.com/gesellkammer/pyliblo3", rev = "029b83a03b4f24d905f818591903411753901273", python = ">=3.13" },
+]
 qdigitalmeter = "^0.1.0"
 
 [tool.poetry.group.docs]

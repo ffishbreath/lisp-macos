@@ -1,0 +1,96 @@
+name: Build macOS app
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+    paths:
+      - ".github/workflows/build-macos.yml"
+      - "scripts/macos/**"
+      - "lisp/**"
+      - "pyproject.toml"
+      - "poetry.lock"
+  pull_request:
+    paths:
+      - ".github/workflows/build-macos.yml"
+      - "scripts/macos/**"
+      - "lisp/**"
+      - "pyproject.toml"
+      - "poetry.lock"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - macos-13
+          - macos-14
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install native dependencies
+        run: |
+          brew install liblo jack
+
+      - name: Install GStreamer runtime
+        env:
+          GSTREAMER_VERSION: "1.24.12"
+        run: |
+          set -euxo pipefail
+          PKG="gstreamer-1.0-${GSTREAMER_VERSION}-universal.pkg"
+          URL="https://gstreamer.freedesktop.org/data/pkg/osx/${GSTREAMER_VERSION}/${PKG}"
+          curl --fail --location --retry 3 --output "/tmp/${PKG}" "$URL"
+          sudo installer -pkg "/tmp/${PKG}" -target /
+          test -d /Library/Frameworks/GStreamer.framework/Versions/1.0/lib/gstreamer-1.0
+
+      - name: Install Poetry
+        run: pipx install poetry
+
+      - name: Install Python dependencies
+        run: poetry install --with packaging
+
+      - name: Build app bundle
+        run: ./scripts/macos/build-app.sh
+
+      - name: Verify bundle
+        run: |
+          set -euxo pipefail
+          APP="build/macos/dist/LiSP.app"
+          test -d "$APP"
+          "$APP/Contents/MacOS/LiSP" --help
+          codesign --verify --deep --strict "$APP"
+          plutil -lint "$APP/Contents/Info.plist"
+          test -e "$APP/Contents/Frameworks/pyliblo3/_liblo.cpython-"*"-darwin.so"
+          test -e "$APP/Contents/Frameworks/liblo.7.dylib"
+          test -d "$APP/Contents/Frameworks/GStreamer.framework/Versions/1.0/lib/gstreamer-1.0"
+
+      - name: Package artifact
+        id: package
+        run: |
+          set -euxo pipefail
+          VERSION="$(poetry version -s)"
+          ARCH="$(uname -m)"
+          NAME="LiSP-${VERSION}-macos-${ARCH}"
+          ditto -c -k --sequesterRsrc --keepParent build/macos/dist/LiSP.app "${NAME}.zip"
+          echo "name=${NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.package.outputs.name }}
+          path: LiSP-*-macos-*.zip
+          if-no-files-found: error

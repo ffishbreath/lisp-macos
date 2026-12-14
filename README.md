@@ -35,13 +35,18 @@ Full instructions (including Linux/Flatpak/source builds) are in the upstream
 
 ### 🍎 macOS (this fork)
 
-Prebuilt macOS bundles are produced by the
-[Build macOS app](https://github.com/ffishbreath/lisp-macos/actions/workflows/build-macos.yml)
-GitHub Actions workflow. Download the `LiSP-*-macos-*.zip` artifact for your Mac
-(`x86_64` for Intel, `arm64` for Apple Silicon), unzip it, then open `LiSP.app`.
+Prebuilt macOS bundles are published manually on this fork’s
+[Releases](https://github.com/ffishbreath/lisp-macos/releases) page, usually
+after an upstream Linux Show Player release. Download the `LiSP-*-macos-*.zip`
+asset for your Mac (`x86_64` for Intel, `arm64` for Apple Silicon), unzip it,
+then open `LiSP.app`.
 
-The workflow builds include an embedded GStreamer framework and ad-hoc code
-signing. They are not notarized.
+Development/CI builds are also available as
+[GitHub Actions](https://github.com/ffishbreath/lisp-macos/actions/workflows/build-macos.yml)
+artifacts.
+
+These builds include an embedded GStreamer framework and ad-hoc code signing.
+They are not notarized.
 
 To build locally:
 

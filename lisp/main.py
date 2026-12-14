@@ -172,14 +172,17 @@ def main():
         logging.exception("Unable to load theme.")
 
     # Set LiSP icon theme
+    icon_theme_loaded = False
     try:
         icon_theme = app_conf["theme.icons"]
         IconTheme.set_theme_name(icon_theme)
         logging.info(f'Using "{icon_theme}" icon theme')
+        icon_theme_loaded = True
     except Exception:
         logging.exception("Unable to load icon theme.")
-    else:
-        # Set application icon
+
+    if icon_theme_loaded and sys.platform != "darwin":
+        # Set application icon (macOS uses the bundle icon).
         qt_app.setWindowIcon(
             QIcon(IconTheme.get("linux-show-player").pixmap(128, 128))
         )
